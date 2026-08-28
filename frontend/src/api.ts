@@ -41,6 +41,31 @@ export interface ScanResult {
   ffmpeg_available: boolean;
 }
 
+export interface ScanRun {
+  id: number;
+  project_id: number;
+  started_at: string;
+  finished_at: string | null;
+  status: string;
+  scanned_count: number | null;
+  added_count: number | null;
+  updated_count: number | null;
+  missing_count: number | null;
+  skipped_count: number | null;
+  error_count: number | null;
+  duration_ms: number | null;
+}
+
+export interface ScanError {
+  id: number;
+  scan_run_id: number;
+  error_code: string;
+  severity: string;
+  relative_path: string | null;
+  message: string;
+  created_at: string;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     headers: { "Content-Type": "application/json" },
@@ -85,6 +110,14 @@ export const scanProject = (id: number) =>
 
 export const fetchProjectVideos = (id: number) =>
   request<Video[]>(`/api/projects/${id}/videos`);
+
+export const fetchScanRuns = (projectId: number) =>
+  request<ScanRun[]>(`/api/projects/${projectId}/scan_runs`);
+
+export const fetchScanRunErrors = (projectId: number, scanRunId: number) =>
+  request<ScanError[]>(
+    `/api/projects/${projectId}/scan_runs/${scanRunId}/errors`
+  );
 
 export const fetchVideo = (id: number) => request<Video>(`/api/videos/${id}`);
 
