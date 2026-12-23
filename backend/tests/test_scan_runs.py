@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.db import get_connection
-from app.main import app
+from app.main import app, scan_project
 from app.scan_runs import ScanRunCounts, finish_scan_run, start_scan_run
 
 client = TestClient(app)
@@ -223,6 +223,54 @@ def test_scan_run_records_failure_on_exception(
     # 失敗時は集計値を確定できないため、追加・更新カウントは記録しない。
     assert runs[0]["added_count"] == 0
     assert runs[0]["scanned_count"] == 0
+
+
+def test_scan_project_commits_finished_state_before_returning(
+    data_dir, video_folder
+) -> None:
+    """成功したscanは、scan_project()がreturnした時点で(呼び出し元が別途
+    commitしたりFastAPIのdb_conn依存関係のyield後commitを待ったりしなくても)
+    scan_runsのfinished状態が別接続から見えていること。
+
+    scan_project()をTestClient経由ではなく直接呼び出すことで、db_conn
+    依存関係のyield後commitに一切頼らない状態を作る。修正前のコードは
+    scan_project()内でfinished更新をcommitしていなかったため、この
+    テストは(呼び出し元のwriter_connをcloseもcommitもしないまま)別の
+    reader接続で見ると、まだstart_scan_run()がcommitした'running'行
+    しか見えずFAILしていた。修正後はscan_project()内でfinished更新後に
+    commitするため、reader接続でも即座にfinished状態が見える。
+    sleepやtiming依存にはしていない。
+    """
+    project = _create_project(video_folder)
+
+    writer_conn = get_connection()
+    try:
+        result = scan_project(project["id"], writer_conn)
+        assert result.added == 0
+
+        # writer_connをcommit/closeする前に、別のreader接続を開いて
+        # 最新scan_runの状態を確認する。
+        reader_conn = get_connection()
+        try:
+            row = reader_conn.execute(
+                "SELECT * FROM scan_runs WHERE project_id = ?"
+                " ORDER BY id DESC LIMIT 1",
+                (project["id"],),
+            ).fetchone()
+        finally:
+            reader_conn.close()
+    finally:
+        writer_conn.close()
+
+    assert row is not None
+    assert row["status"] == "finished"
+    assert row["finished_at"] is not None
+    assert row["scanned_count"] == 0
+    assert row["added_count"] == 0
+    assert row["updated_count"] == 0
+    assert row["missing_count"] == 0
+    assert row["skipped_count"] == 0
+    assert row["duration_ms"] is not None
 
 
 def test_scan_run_records_failure_on_candidate_enumeration_exception(

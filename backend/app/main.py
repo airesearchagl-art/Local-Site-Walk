@@ -545,6 +545,12 @@ def scan_project(project_id: int, conn: DbConn) -> ScanResult:
         ),
         started_monotonic=started_monotonic,
     )
+    # videos更新・missing状態更新・thumbnail_path更新・scan_runsのfinished
+    # 状態・最終countsをresponse送信前に確定commitする。db_connディペンデンシの
+    # yield後commit任せにすると、response受信直後にFrontendが行うGET
+    # scan_runsがこのcommitより先行し、最新runがまだ'running'のまま
+    # (counts/duration_msがNULL)に見えるraceが生じるため。
+    conn.commit()
 
     return ScanResult(
         added=added,

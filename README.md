@@ -25,6 +25,8 @@
 | PUT | `/api/projects/{id}` | 案件更新 |
 | DELETE | `/api/projects/{id}` | 案件削除(動画レコード・サムネイルも削除) |
 | POST | `/api/projects/{id}/scan` | 登録フォルダをスキャンし動画を登録・更新 |
+| GET | `/api/projects/{id}/scan_runs` | スキャン実行履歴(直近のものから、最大件数の制限なし) |
+| GET | `/api/projects/{id}/scan_runs/{scan_run_id}/errors` | 指定スキャン実行の構造化エラー一覧 |
 | GET | `/api/projects/{id}/videos` | 案件の動画一覧 |
 | GET | `/api/videos/{id}` | 動画詳細 |
 | GET | `/api/videos/{id}/thumbnail` | サムネイルJPEG |
